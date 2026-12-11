@@ -400,6 +400,8 @@ void GUI::Init()
             break;
         case 3:
             ImGui::Checkbox("Infinite Materials", &FConfiguration::bInfiniteMats);
+            ImGui::Checkbox("Auto Refill Materials", &FConfiguration::bAutoRefillMats);
+            ImGui::Checkbox("Build Delay", &FConfiguration::bBuildDelay);
             ImGui::Checkbox("Infinite Ammo", &FConfiguration::bInfiniteAmmo);
             ImGui::Checkbox("Keep Inventory", &FConfiguration::bKeepInventory);
 
