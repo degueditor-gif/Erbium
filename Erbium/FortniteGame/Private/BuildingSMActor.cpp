@@ -486,6 +486,24 @@ _out:
         *(uint32*)(__int64(&BuildingClassData) + UpgradeLevelOffset) = 0;
 
     UFortWorldItem* Item = nullptr;
+    auto BuildResource = UFortKismetLibrary::K2_GetResourceItemDefinition(((ABuildingSMActor*)BuildingClass->GetDefaultObj())->ResourceType);
+
+    // Match the normal building path: top up a nearly empty stack, then let
+    // the game's own affordability and payment routines consume the cost.
+    if (FConfiguration::bAutoRefillMats && !FConfiguration::bInfiniteMats && !PlayerController->bBuildFree &&
+        PlayerController->WorldInventory && BuildResource)
+    {
+        auto ItemP = PlayerController->WorldInventory->Inventory.ItemInstances.Search(
+            [&](UFortWorldItem* Entry) { return Entry->ItemEntry.ItemDefinition == BuildResource; });
+        const int MaxStack = BuildResource->GetMaxStackSize();
+        if (MaxStack > 0)
+        {
+            const int CurrentCount = ItemP ? (*ItemP)->ItemEntry.Count : 0;
+            if (CurrentCount < 10)
+                PlayerController->WorldInventory->GiveItem(BuildResource, MaxStack - CurrentCount, 0, 0, false);
+        }
+    }
+
     if (!FConfiguration::bInfiniteMats)
     {
         auto CanAffordToPlaceBuildableClass = (bool (*)(AFortPlayerControllerAthena*, FBuildingClassData))CanAffordToPlaceBuildableClass_;
