@@ -305,6 +305,7 @@ void ProgressQuest(UFortQuestManager* _this, AFortPlayerControllerAthena* Player
 
 std::unordered_map<AActor*, std::unordered_map<int32_t, int32_t>> CountThresholdMap;
 std::unordered_map<AActor*, std::unordered_set<UFortAccoladeItemDefinition*>> OnlyOnceMap;
+std::unordered_map<AActor*, std::unordered_map<UFortAccoladeItemDefinition*, int32_t>> AccoladeAwardCountMap;
 
 void UFortQuestManager::SendStatEvent__Internal(AActor* PlayerController, long long StatEvent, int32 Count, UObject* TargetObject, FGameplayTagContainer TargetTags, FGameplayTagContainer SourceTags,
                                                 FGameplayTagContainer ContextTags, bool* QuestActive, bool* QuestCompleted)
@@ -325,7 +326,7 @@ void UFortQuestManager::SendStatEvent__Internal(AActor* PlayerController, long l
                 continue;
 
             if (!Row->HasAccoladePrimaryAssetId())
-                break;
+                continue;
 
             auto Accolade = (UFortAccoladeItemDefinition*)UKismetSystemLibrary::GetObjectFromPrimaryAssetId(Row->AccoladePrimaryAssetId);
 
@@ -359,30 +360,25 @@ void UFortQuestManager::SendStatEvent__Internal(AActor* PlayerController, long l
             if (PlayerController)
             {
                 auto& PrimaryAssetName = *(int32*)(__int64(&Row->AccoladePrimaryAssetId) + (VersionInfo.FortniteVersion >= 20 ? 4 : 8));
-                if (PlayerController)
-                    CountThresholdMap[PlayerController][PrimaryAssetName] += Count;
+                auto& ThresholdCount = CountThresholdMap[PlayerController][PrimaryAssetName];
+                const int32_t PreviousThresholdCount = ThresholdCount;
+                ThresholdCount += Count;
 
-                if (Row->CountThreshhold > 0 && CountThresholdMap[PlayerController][PrimaryAssetName] < Row->CountThreshhold)
+                // Award only on the event that crosses the threshold, not on every
+                // later event after the threshold has already been reached.
+                if (Row->CountThreshhold > 0 &&
+                    (PreviousThresholdCount >= Row->CountThreshhold || ThresholdCount < Row->CountThreshhold))
                     continue;
 
-                auto AccoladeCount = 0;
-                for (auto& AthenaAccolade : FortPC->XPComponent->PlayerAccolades)
-                {
-                    if (AthenaAccolade.AccoladeDef == Accolade)
-                    {
-                        AccoladeCount = AthenaAccolade.Count;
-                        break;
-                    }
-                }
-
-                printf("%s %d\n", Accolade->Name.ToString().c_str(), AccoladeCount);
-                if (AccoladeCount > Row->MaxCount)
+                auto& AccoladeCount = AccoladeAwardCountMap[PlayerController][Accolade];
+                if (Row->MaxCount > 0 && AccoladeCount >= Row->MaxCount)
                     continue;
 
                 if (Row->bOnceOnly)
                     OnlyOnceMap[PlayerController].emplace(Accolade);
 
                 GiveAccolade(FortPC, Accolade, Row->AccoladePrimaryAssetId);
+                ++AccoladeCount;
             }
         }
     }
