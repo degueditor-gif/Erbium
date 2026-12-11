@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <unordered_map>
 #include "../Public/FortPlayerControllerAthena.h"
 #include "../../Erbium/Public/Configuration.h"
 #include "../../Erbium/Public/Events.h"
@@ -555,6 +556,23 @@ void AFortPlayerControllerAthena::ServerCreateBuildingActor(UObject* Context, FF
 
     UFortWorldItem* Item = nullptr;
     auto Resource = UFortKismetLibrary::K2_GetResourceItemDefinition(((ABuildingSMActor*)BuildingClass->GetDefaultObj())->ResourceType);
+
+    // Refill only when the selected material stack is nearly empty. The normal
+    // placement-cost function still runs, so this is not the same as infinite mats.
+    if (FConfiguration::bAutoRefillMats && !FConfiguration::bInfiniteMats && !PlayerController->bBuildFree &&
+        PlayerController->WorldInventory && Resource)
+    {
+        auto ItemP = PlayerController->WorldInventory->Inventory.ItemInstances.Search(
+            [&](UFortWorldItem* Entry) { return Entry->ItemEntry.ItemDefinition == Resource; });
+        const int MaxStack = Resource->GetMaxStackSize();
+        if (MaxStack > 0)
+        {
+            const int CurrentCount = ItemP ? (*ItemP)->ItemEntry.Count : 0;
+            if (CurrentCount < 10)
+                PlayerController->WorldInventory->GiveItem(Resource, MaxStack - CurrentCount, 0, 0, false);
+        }
+    }
+
     if (!FConfiguration::bInfiniteMats)
     {
         auto CanAffordToPlaceBuildableClass = (bool (*)(AFortPlayerControllerAthena*, FBuildingClassData))CanAffordToPlaceBuildableClass_;
@@ -602,6 +620,18 @@ void AFortPlayerControllerAthena::ServerCreateBuildingActor(UObject* Context, FF
     for (auto& RemoveBuilding : RemoveBuildings)
         RemoveBuilding->K2_DestroyActor();
     RemoveBuildings.Free();
+
+    // Optional per-player placement cooldown. This uses world time and never
+    // blocks the game thread.
+    if (FConfiguration::bBuildDelay)
+    {
+        static std::unordered_map<AFortPlayerControllerAthena*, float> LastBuildTime;
+        const float Now = UGameplayStatics::GetTimeSeconds(UWorld::GetWorld());
+        auto It = LastBuildTime.find(PlayerController);
+        if (It != LastBuildTime.end() && Now - It->second < FConfiguration::BuildDelaySeconds)
+            return;
+        LastBuildTime[PlayerController] = Now;
+    }
 
     static auto K2_SpawnBuildingActor = ABuildingSMActor::GetDefaultObj()->GetFunction("K2_SpawnBuildingActor");
 
