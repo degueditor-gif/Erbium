@@ -617,10 +617,6 @@ void AFortPlayerControllerAthena::ServerCreateBuildingActor(UObject* Context, FF
             return;
     }
 
-    for (auto& RemoveBuilding : RemoveBuildings)
-        RemoveBuilding->K2_DestroyActor();
-    RemoveBuildings.Free();
-
     // Optional per-player placement cooldown. This uses world time and never
     // blocks the game thread.
     if (FConfiguration::bBuildDelay)
@@ -632,6 +628,10 @@ void AFortPlayerControllerAthena::ServerCreateBuildingActor(UObject* Context, FF
             return;
         LastBuildTime[PlayerController] = Now;
     }
+
+    for (auto& RemoveBuilding : RemoveBuildings)
+        RemoveBuilding->K2_DestroyActor();
+    RemoveBuildings.Free();
 
     static auto K2_SpawnBuildingActor = ABuildingSMActor::GetDefaultObj()->GetFunction("K2_SpawnBuildingActor");
 
