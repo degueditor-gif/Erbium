@@ -230,11 +230,14 @@ void GiveAccolade(AFortPlayerControllerAthena* PlayerController, UFortAccoladeIt
 std::unordered_map<UFortQuestManager*, std::unordered_set<UFortQuestItemDefinition*>> OncePerMatchMap;
 void ProgressQuest(UFortQuestManager* _this, AFortPlayerControllerAthena* PlayerController, UFortQuestItem* QuestItem, FName BackendName, int Count)
 {
+    if (!PlayerController || Count <= 0)
+        return;
+
     auto QuestDefinition = QuestItem->ItemDefinition;
     auto QuestObjectivePtr = QuestItem->Objectives.Search([&](UFortQuestObjectiveInfo* Obj) { return Obj->BackendName == BackendName; });
 
     if (!QuestObjectivePtr)
-        return; // if this somehow happens, we are just fucked
+        return;
 
     if (QuestDefinition->HasbAthenaUpdateObjectiveOncePerMatch() && QuestDefinition->bAthenaUpdateObjectiveOncePerMatch)
     {
@@ -246,10 +249,15 @@ void ProgressQuest(UFortQuestManager* _this, AFortPlayerControllerAthena* Player
     }
 
     auto QuestObjective = *QuestObjectivePtr;
+    const int32_t AchievedCount = QuestObjective->AchievedCount;
+    const int32_t NewCount = std::min(AchievedCount + Count, (int32_t)QuestObjective->RequiredCount);
+    const int32_t ProgressDelta = NewCount - AchievedCount;
 
-    auto AcheivedCount = QuestObjective->AchievedCount;
+    if (ProgressDelta <= 0)
+        return;
 
-    bool bAllObjectivesCompleted = AcheivedCount + Count == QuestObjective->RequiredCount;
+    const bool bObjectiveCompleted = NewCount >= QuestObjective->RequiredCount;
+    bool bAllObjectivesCompleted = bObjectiveCompleted;
 
     if (bAllObjectivesCompleted)
     {
@@ -258,21 +266,19 @@ void ProgressQuest(UFortQuestManager* _this, AFortPlayerControllerAthena* Player
             if (Objective == QuestObjective)
                 continue;
 
-            bAllObjectivesCompleted = Objective->AchievedCount == Objective->RequiredCount;
-
+            bAllObjectivesCompleted = Objective->AchievedCount >= Objective->RequiredCount;
             if (!bAllObjectivesCompleted)
                 break;
         }
     }
 
-    printf("[Quests] %s Completed: %s\n", BackendName.ToString().c_str(), (AcheivedCount + Count == QuestObjective->RequiredCount) ? "true" : "false");
-    // keep it the same damnit
-    _this->SelfCompletedUpdatedQuest(PlayerController, QuestDefinition, BackendName, AcheivedCount + Count, Count, nullptr, AcheivedCount + Count == QuestObjective->RequiredCount, bAllObjectivesCompleted);
+    printf("[Quests] %s Completed: %s\\n", BackendName.ToString().c_str(), bObjectiveCompleted ? "true" : "false");
+    _this->SelfCompletedUpdatedQuest(PlayerController, QuestDefinition, BackendName, NewCount, ProgressDelta, nullptr, bObjectiveCompleted, bAllObjectivesCompleted);
 
     if (!UFortQuestManager::SelfCompletedUpdatedQuest__Ptr)
-        _this->HandleQuestUpdated(PlayerController, QuestDefinition, BackendName, AcheivedCount + Count, Count, nullptr, AcheivedCount + Count == QuestObjective->RequiredCount, bAllObjectivesCompleted);
+        _this->HandleQuestUpdated(PlayerController, QuestDefinition, BackendName, NewCount, ProgressDelta, nullptr, bObjectiveCompleted, bAllObjectivesCompleted);
     else if (!UFortQuestManager::HandleQuestUpdated__Ptr)
-        _this->HandleQuestObjectiveUpdated(PlayerController, QuestDefinition, BackendName, AcheivedCount + Count, Count, nullptr, AcheivedCount + Count == QuestObjective->RequiredCount, bAllObjectivesCompleted);
+        _this->HandleQuestObjectiveUpdated(PlayerController, QuestDefinition, BackendName, NewCount, ProgressDelta, nullptr, bObjectiveCompleted, bAllObjectivesCompleted);
     else if (!UFortQuestManager::HandleQuestObjectiveUpdated__Ptr)
     {
         UFortQuestManagerComponent_Athena* QuestManagerComp = nullptr;
@@ -287,18 +293,17 @@ void ProgressQuest(UFortQuestManager* _this, AFortPlayerControllerAthena* Player
         }
 
         if (QuestManagerComp)
-            QuestManagerComp->HandleQuestObjectiveUpdated(PlayerController, QuestDefinition, BackendName, AcheivedCount + Count, Count, nullptr, AcheivedCount + Count == QuestObjective->RequiredCount,
-                                                          bAllObjectivesCompleted);
+            QuestManagerComp->HandleQuestObjectiveUpdated(PlayerController, QuestDefinition, BackendName, NewCount, ProgressDelta, nullptr, bObjectiveCompleted, bAllObjectivesCompleted);
     }
 
     if (PlayerController->HasXPComponent())
     {
-        PlayerController->XPComponent->QuestObjectiveUpdated(PlayerController, QuestDefinition, BackendName, Count, AcheivedCount + Count == QuestObjective->RequiredCount, bAllObjectivesCompleted);
+        PlayerController->XPComponent->QuestObjectiveUpdated(PlayerController, QuestDefinition, BackendName, ProgressDelta, bObjectiveCompleted, bAllObjectivesCompleted);
     }
 }
 
 std::unordered_map<AActor*, std::unordered_map<int32_t, int32_t>> CountThresholdMap;
-std::unordered_set<UFortAccoladeItemDefinition*> OnlyOnceMap;
+std::unordered_map<AActor*, std::unordered_set<UFortAccoladeItemDefinition*>> OnlyOnceMap;
 
 void UFortQuestManager::SendStatEvent__Internal(AActor* PlayerController, long long StatEvent, int32 Count, UObject* TargetObject, FGameplayTagContainer TargetTags, FGameplayTagContainer SourceTags,
                                                 FGameplayTagContainer ContextTags, bool* QuestActive, bool* QuestCompleted)
@@ -326,7 +331,7 @@ void UFortQuestManager::SendStatEvent__Internal(AActor* PlayerController, long l
             if (!Accolade)
                 continue;
 
-            if (Row->bOnceOnly && OnlyOnceMap.contains(Accolade))
+            if (Row->bOnceOnly && OnlyOnceMap[PlayerController].contains(Accolade))
                 continue;
 
             if (!TargetTags.HasAll(Row->TargetTags))
@@ -356,7 +361,7 @@ void UFortQuestManager::SendStatEvent__Internal(AActor* PlayerController, long l
                 if (PlayerController)
                     CountThresholdMap[PlayerController][PrimaryAssetName] += Count;
 
-                if (Row->CountThreshhold > 0 && CountThresholdMap[PlayerController][PrimaryAssetName] != Row->CountThreshhold)
+                if (Row->CountThreshhold > 0 && CountThresholdMap[PlayerController][PrimaryAssetName] < Row->CountThreshhold)
                     continue;
 
                 auto AccoladeCount = 0;
@@ -374,7 +379,7 @@ void UFortQuestManager::SendStatEvent__Internal(AActor* PlayerController, long l
                     continue;
 
                 if (Row->bOnceOnly)
-                    OnlyOnceMap.emplace(Accolade);
+                    OnlyOnceMap[PlayerController].emplace(Accolade);
 
                 GiveAccolade(FortPC, Accolade, Row->AccoladePrimaryAssetId);
             }
