@@ -1,5 +1,8 @@
 #include "pch.h"
+#include <fstream>
+#include <string>
 #include <unordered_map>
+#include <vector>
 #include "../Public/FortPlayerControllerAthena.h"
 #include "../../Erbium/Public/Configuration.h"
 #include "../../Erbium/Public/Events.h"
@@ -15,6 +18,47 @@
 #include "../Public/FortPhysicsPawn.h"
 #include "../Public/FortWeapon.h"
 #include "../Public/FortVehicleSeatWeaponComponent.h"
+
+namespace
+{
+    const std::vector<std::wstring>& GetPlayerNameCandidates()
+    {
+        static const std::vector<std::wstring> Names = []()
+        {
+            std::vector<std::wstring> LoadedNames;
+            std::ifstream File("PlayerNAME.txt");
+            std::string Line;
+
+            while (std::getline(File, Line))
+            {
+                if (!Line.empty() && Line.back() == '\r')
+                    Line.pop_back();
+
+                if (!Line.empty())
+                    LoadedNames.emplace_back(Line.begin(), Line.end());
+            }
+
+            if (LoadedNames.empty())
+            {
+                LoadedNames = {
+                    L"veyro", L"qlix", L"revo", L"zynx", L"kxro",
+                    L"aeryx", L"nvlt", L"vexel", L"zyro", L"qorix"
+                };
+            }
+
+            return LoadedNames;
+        }();
+
+        return Names;
+    }
+
+    std::wstring GetRandomPlayerDisplayName()
+    {
+        const auto& Names = GetPlayerNameCandidates();
+        return Names[std::rand() % Names.size()];
+    }
+}
+
 
 void AFortPlayerControllerAthena::GetPlayerViewPoint(AFortPlayerControllerAthena* PlayerController, FVector& Loc, FRotator& Rot)
 {
@@ -1198,7 +1242,7 @@ void AFortPlayerControllerAthena::ClientOnPawnDied(AFortPlayerControllerAthena* 
             // Change only the reflected presentation name; account IDs and authentication data stay untouched.
             if (KillerPlayerState->HasPlayerName())
             {
-                const auto RandomDisplayName = std::wstring(L"Player") + std::to_wstring(1000 + (std::rand() % 9000));
+                const auto RandomDisplayName = GetRandomPlayerDisplayName();
                 KillerPlayerState->PlayerName = FString(RandomDisplayName.c_str());
                 KillerPlayerState->OnRep_PlayerName();
                 KillerPlayerState->ForceNetUpdate();
