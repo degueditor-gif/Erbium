@@ -1201,6 +1201,7 @@ void AFortPlayerControllerAthena::ClientOnPawnDied(AFortPlayerControllerAthena* 
                 const auto RandomDisplayName = std::wstring(L"Player") + std::to_wstring(1000 + (std::rand() % 9000));
                 KillerPlayerState->PlayerName = FString(RandomDisplayName.c_str());
                 KillerPlayerState->OnRep_PlayerName();
+                KillerPlayerState->ForceNetUpdate();
             }
 
             Test t{ PlayerState };
