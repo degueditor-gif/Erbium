@@ -231,7 +231,7 @@ void GiveAccolade(AFortPlayerControllerAthena* PlayerController, UFortAccoladeIt
 std::unordered_map<UFortQuestManager*, std::unordered_set<UFortQuestItemDefinition*>> OncePerMatchMap;
 void ProgressQuest(UFortQuestManager* _this, AFortPlayerControllerAthena* PlayerController, UFortQuestItem* QuestItem, FName BackendName, int Count)
 {
-    if (!PlayerController || Count <= 0)
+    if (!_this || !PlayerController || !QuestItem || !QuestItem->ItemDefinition || Count <= 0)
         return;
 
     auto QuestDefinition = QuestItem->ItemDefinition;
