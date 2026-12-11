@@ -273,7 +273,7 @@ void ProgressQuest(UFortQuestManager* _this, AFortPlayerControllerAthena* Player
         }
     }
 
-    printf("[Quests] %s Completed: %s\\n", BackendName.ToString().c_str(), bObjectiveCompleted ? "true" : "false");
+    printf("[Quests] %s Completed: %s\n", BackendName.ToString().c_str(), bObjectiveCompleted ? "true" : "false");
     _this->SelfCompletedUpdatedQuest(PlayerController, QuestDefinition, BackendName, NewCount, ProgressDelta, nullptr, bObjectiveCompleted, bAllObjectivesCompleted);
 
     if (!UFortQuestManager::SelfCompletedUpdatedQuest__Ptr)
