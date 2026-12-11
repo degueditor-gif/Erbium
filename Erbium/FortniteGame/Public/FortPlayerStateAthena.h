@@ -67,6 +67,7 @@ public:
     DEFINE_BITFIELD_PROP(bIsSpectator);
     DEFINE_PROP(WorldPlayerId, int16);
     DEFINE_PROP(TeamMemberState, uint8);
+    DEFINE_PROP(PlayerName, FString);
     DEFINE_PROP(ReplicatedTeamMemberState, uint8);
 
     DEFINE_FUNC(OnRep_SquadId, void);
