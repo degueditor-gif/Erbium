@@ -2,6 +2,7 @@
 #include "../Public/FortQuestManager.h"
 #include "../Public/FortGameMode.h"
 #include <unordered_set>
+#include <unordered_map>
 
 struct FParseConditionResult
 {
@@ -308,7 +309,7 @@ std::unordered_map<AActor*, std::unordered_set<UFortAccoladeItemDefinition*>> On
 void UFortQuestManager::SendStatEvent__Internal(AActor* PlayerController, long long StatEvent, int32 Count, UObject* TargetObject, FGameplayTagContainer TargetTags, FGameplayTagContainer SourceTags,
                                                 FGameplayTagContainer ContextTags, bool* QuestActive, bool* QuestCompleted)
 {
-    if (!this)
+    if (!this || !PlayerController)
         return;
 
     static auto XPTable = FindObject<UDataTable>(L"/Game/Athena/Items/Quests/AthenaObjectiveStatXPTable.AthenaObjectiveStatXPTable");
